@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M&M Marketing — Org Chart</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f7f6f3;
+  --bg2: #f0efe9;
+  --surface: #ffffff;
+  --surface2: #f4f3ef;
+  --surface3: #ebe9e3;
+  --border: rgba(0,0,0,0.07);
+  --border-md: rgba(0,0,0,0.12);
+  --border-hi: rgba(0,0,0,0.2);
+  --text: #1a1916;
+  --text2: #6b6560;
+  --text3: #9e9890;
+  --gold: #e8c87a;
+  --gold-dim: rgba(232,200,122,0.12);
+  --gold-glow: rgba(232,200,122,0.08);
+  --teal: #6dcfbf;
+  --teal-dim: rgba(109,207,191,0.1);
+  --rose: #e88a7a;
+  --rose-dim: rgba(232,138,122,0.1);
+  --connector: rgba(0,0,0,0.1);
+  --font-display: 'Plus Jakarta Sans', sans-serif;
+  --font: 'DM Sans', sans-serif;
+  --mono: 'DM Mono', monospace;
+  --r: 12px;
+  --r-sm: 8px;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  overflow: hidden;
+}
+
+/* ── TOOLBAR ── */
+#toolbar {
+  position: fixed; top: 0; left: 0; right: 0; height: 54px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 20px; z-index: 100;
+}
+
+#org-title {
+  font-family: var(--font-display);
+  font-size: 14px; font-weight: 700;
+  letter-spacing: -0.02em; color: var(--text);
+  margin-right: 8px; white-space: nowrap;
+}
+#org-title span { color: var(--gold); }
+
+.tb-sep { width: 1px; height: 20px; background: var(--border-md); margin: 0 3px; flex-shrink: 0; }
+
+.tb-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text2); font-family: var(--font);
+  font-size: 12px; padding: 5px 13px;
+  border-radius: var(--r-sm); cursor: pointer;
+  transition: all 0.15s; white-space: nowrap;
+}
+.tb-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: var(--gold-dim);
+}
+
+#zoom-display {
+  font-family: var(--mono); font-size: 11px;
+  color: var(--text3); min-width: 42px; text-align: center;
+}
+
+#search-wrap {
+  margin-left: auto; position: relative; display: flex; align-items: center;
+}
+#search-wrap svg {
+  position: absolute; left: 10px; pointer-events: none;
+  width: 13px; height: 13px; color: var(--text3);
+}
+#search {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text); font-family: var(--font); font-size: 12px;
+  padding: 6px 12px 6px 30px;
+  border-radius: var(--r-sm); outline: none; width: 210px;
+  transition: border-color 0.15s, background 0.15s;
+}
+#search::placeholder { color: var(--text3); }
+#search:focus { border-color: var(--gold); background: var(--surface3); }
+
+#match-count {
+  font-size: 11px; font-family: var(--mono);
+  color: var(--gold); margin-left: 8px;
+  min-width: 20px; display: none;
+}
+
+
+
+/* ── STATS BAR ── */
+#stats {
+  position: fixed; bottom: 20px; right: 20px;
+  display: flex; gap: 16px; z-index: 100;
+  background: #ffffff;
+  border: 1px solid rgba(0,0,0,0.1);
+  border-radius: var(--r);
+  padding: 10px 16px;
+}
+.stat { text-align: center; }
+.stat-num {
+  font-family: var(--font-display);
+  font-size: 18px; font-weight: 700; color: var(--gold);
+  line-height: 1;
+}
+.stat-lbl {
+  font-size: 9px; color: var(--text3);
+  font-family: var(--mono); margin-top: 2px;
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
+
+/* ── CANVAS ── */
+#canvas {
+  position: fixed; top: 54px; left: 0; right: 0; bottom: 0;
+  overflow: hidden; cursor: grab;
+}
+#canvas.dragging { cursor: grabbing; }
+#world { position: absolute; transform-origin: 0 0; will-change: transform; }
+
+/* ── SVG CONNECTORS ── */
+#connector-svg {
+  position: absolute; top: 0; left: 0;
+  pointer-events: none; overflow: visible;
+}
+#connector-svg path {
+  fill: none;
+  stroke: var(--connector);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* ── NODE ── */
+.node {
+  position: absolute; width: 168px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 12px 12px 11px;
+  cursor: default;
+  transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s, opacity 0.15s;
+  user-select: none;
+  will-change: transform;
+}
+.node:hover {
+  border-color: var(--border-hi);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.45), 0 2px 8px rgba(0,0,0,0.3);
+  transform: translateY(-2px);
+  z-index: 10;
+}
+.node.highlighted {
+  border-color: var(--gold) !important;
+  box-shadow: 0 0 0 3px var(--gold-glow), 0 8px 32px rgba(0,0,0,0.5) !important;
+  transform: translateY(-2px);
+}
+.node.dimmed { opacity: 0.15; transform: none !important; }
+
+/* Level-specific styling */
+.node-level-0 {
+  background: #1a1916;
+  border-color: rgba(184,134,11,0.3);
+  box-shadow: 0 0 0 1px rgba(184,134,11,0.08);
+}
+.node-level-0:hover { box-shadow: 0 8px 32px rgba(0,0,0,0.6), 0 0 20px var(--gold-dim); transform: translateY(-2px); }
+
+.node-level-1 {
+  background: #eef4f7;
+  border-color: rgba(26,74,90,0.18);
+}
+.node-level-2 {
+  background: #fdf1ef;
+  border-color: rgba(90,26,16,0.16);
+}
+
+/* Photo */
+.node-photo-wrap {
+  width: 36px; height: 36px; border-radius: 50%;
+  margin-bottom: 9px; position: relative; flex-shrink: 0;
+}
+.node-photo-wrap::after {
+  content: '';
+  position: absolute; inset: -2px;
+  border-radius: 50%;
+  background: conic-gradient(var(--ring-c1) 0%, var(--ring-c2) 100%);
+  z-index: -1;
+  opacity: 0.7;
+}
+.node-level-0 .node-photo-wrap { --ring-c1: #e8c87a; --ring-c2: #c4973a; }
+.node-level-1 .node-photo-wrap { --ring-c1: #6dcfbf; --ring-c2: #3a9e8f; }
+.node-level-2 .node-photo-wrap { --ring-c1: #e88a7a; --ring-c2: #c45a4a; }
+.node-level-3 .node-photo-wrap { --ring-c1: #6b7280; --ring-c2: #4b5563; }
+.node-level-4 .node-photo-wrap, .node-level-5 .node-photo-wrap { --ring-c1: #4b5563; --ring-c2: #374151; }
+
+.node-photo {
+  width: 36px; height: 36px; border-radius: 50%;
+  object-fit: cover; display: block;
+  background: var(--surface2);
+  border: 2px solid var(--bg);
+  position: relative; z-index: 1;
+}
+.node-initials {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600;
+  font-family: var(--font-display);
+  letter-spacing: 0.02em;
+  border: 2px solid var(--bg);
+  position: relative; z-index: 1;
+}
+.node-level-0 .node-initials { background: #2e2a22; color: var(--gold); }
+.node-level-1 .node-initials { background: #1a2428; color: var(--teal); }
+.node-level-2 .node-initials { background: #271e1c; color: var(--rose); }
+.node-level-3 .node-initials { background: var(--surface2); color: var(--text2); }
+.node-level-4 .node-initials, .node-level-5 .node-initials { background: var(--surface2); color: var(--text3); }
+
+.node-name {
+  font-family: var(--font-display);
+  font-size: 12px; font-weight: 600;
+  line-height: 1.25; margin-bottom: 3px;
+  letter-spacing: -0.01em;
+}
+.node-level-0 .node-name { color: var(--gold); font-size: 13px; }
+.node-level-1 .node-name { color: #1a4a5a; }
+.node-level-2 .node-name { color: #5a1a10; }
+.node-level-3 .node-name, .node-level-4 .node-name, .node-level-5 .node-name { color: var(--text); }
+
+.node-title {
+  font-size: 10px; color: var(--text3); line-height: 1.4;
+  font-family: var(--font);
+}
+.node-level-0 .node-title { color: rgba(232,200,122,0.55); }
+.node-level-1 .node-title { color: rgba(109,207,191,0.5); }
+.node-level-2 .node-title { color: rgba(232,138,122,0.5); }
+
+/* Toggle button */
+.node-toggle {
+  position: absolute; bottom: -10px; left: 50%;
+  transform: translateX(-50%);
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--surface3);
+  border: 1px solid var(--border-md);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; z-index: 20;
+  font-size: 9px; color: var(--text3);
+  transition: all 0.15s;
+  font-family: var(--mono);
+}
+.node-toggle:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: var(--gold-dim);
+}
+.child-count {
+  position: absolute; top: -8px; right: 6px;
+  background: var(--surface3);
+  border: 1px solid var(--border);
+  font-family: var(--mono); font-size: 9px;
+  color: var(--text3); padding: 1px 5px;
+  border-radius: 99px; letter-spacing: 0.02em;
+}
+
+/* ── TOOLTIP ── */
+#tooltip {
+  position: fixed; z-index: 500;
+  background: var(--surface3);
+  border: 1px solid var(--border-md);
+  border-radius: var(--r);
+  padding: 12px 15px;
+  font-size: 12px; color: var(--text);
+  pointer-events: none; opacity: 0;
+  transition: opacity 0.12s;
+  max-width: 220px;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.6);
+}
+#tooltip.visible { opacity: 1; }
+#tooltip .tt-photo {
+  width: 40px; height: 40px; border-radius: 50%;
+  object-fit: cover; margin-bottom: 8px; display: block;
+  border: 2px solid var(--border-md);
+}
+#tooltip .tt-initials {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: var(--surface2);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-size: 12px;
+  font-weight: 600; color: var(--text2);
+  margin-bottom: 8px;
+}
+#tooltip .tt-name { font-family: var(--font-display); font-weight: 600; margin-bottom: 3px; font-size: 13px; }
+#tooltip .tt-title { color: var(--text3); font-size: 11px; line-height: 1.4; }
+#tooltip .tt-reports {
+  color: var(--gold); font-size: 10px;
+  margin-top: 8px; font-family: var(--mono);
+  padding-top: 8px; border-top: 1px solid var(--border);
+}
+
+/* ── DEPTH INDICATOR ── */
+.node::before {
+  content: '';
+  position: absolute; top: 0; left: 0; bottom: 0;
+  width: 3px; border-radius: var(--r) 0 0 var(--r);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.node:hover::before { opacity: 1; }
+.node-level-0::before { background: var(--gold); opacity: 1; }
+.node-level-1::before { background: var(--teal); }
+.node-level-2::before { background: var(--rose); }
+.node-level-3::before { background: #a78bfa; }
+.node-level-4::before, .node-level-5::before { background: var(--text3); }
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+  <div id="org-title">M&amp;M <span>Marketing</span></div>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="zoomBy(0.2)">＋ zoom</button>
+  <div id="zoom-display">100%</div>
+  <button class="tb-btn" onclick="zoomBy(-0.2)">－ zoom</button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="resetView()">fit</button>
+  <button class="tb-btn" onclick="expandAll()">expand all</button>
+  <button class="tb-btn" onclick="collapseToLevel(2)">collapse</button>
+  <div class="tb-sep"></div>
+  <div id="search-wrap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+    <input id="search" type="text" placeholder="Search name or title…" oninput="doSearch(this.value)" />
+  </div>
+  <span id="match-count"></span>
+</div>
+
+<div id="canvas">
+  <div id="world">
+    <svg id="connector-svg"></svg>
+  </div>
+</div>
+
+
+
+<div id="stats">
+  <div class="stat"><div class="stat-num" id="stat-total">0</div><div class="stat-lbl">people</div></div>
+  <div class="stat" style="border-left:1px solid var(--border);padding-left:16px"><div class="stat-num" id="stat-teams">6</div><div class="stat-lbl">teams</div></div>
+  <div class="stat" style="border-left:1px solid var(--border);padding-left:16px"><div class="stat-num" id="stat-levels">5</div><div class="stat-lbl">levels</div></div>
+</div>
+
+<div id="tooltip">
+  <div id="tt-media"></div>
+  <div class="tt-name" id="tt-name"></div>
+  <div class="tt-title" id="tt-title"></div>
+  <div class="tt-reports" id="tt-reports"></div>
+</div>
+
+<script>
+const PHOTOS = {
+  // C-suite / exec
+  "Yehuda Apfelbaum": "https://avatars.slack-edge.com/2023-10-23/6086053687444_f28d0b6c5f9ca9c15f16_original.jpg",
+  "Thomas Hafen":     "https://avatars.slack-edge.com/2025-10-20/9760859884528_f4f3644596db14a13187_original.jpg",
+  "Samuel Ko":        "https://avatars.slack-edge.com/2021-05-11/2047661406470_acabc56e9fc87fc02544_original.png",
+  "Carlos Wigle":     "https://avatars.slack-edge.com/2023-11-28/6284660306912_5350bd8f61f720ac8896_original.png",
+  "John Sullivan":    "https://avatars.slack-edge.com/2024-06-14/7303650344368_c15d5c04fee04ce11773_original.jpg",
+  "Leslie Patterson": "https://avatars.slack-edge.com/2018-06-11/379002050417_3632897542be4fc575d9_original.jpg",
+  "Gavin Carr":       "https://avatars.slack-edge.com/2024-04-08/6942924549857_a1f5957027a055f7f1f9_original.png",
+  // Marketing team
+  "Andrew Pagonis":   "https://avatars.slack-edge.com/2026-01-07/10244774779091_27d3b0e9a519f9487517_original.png",
+  "Catherine Huang":  "https://avatars.slack-edge.com/2018-02-28/323605976951_5ebcc3d44b2e9b433905_original.jpg",
+  "Chanie Kaminker":  "https://avatars.slack-edge.com/2024-02-01/6593742005872_6df7df74b6a1d8267b33_original.jpg",
+  "Ayesha Badhwar":   "https://avatars.slack-edge.com/2022-03-02/3183078571922_6c355a386fd9eb24616d_original.jpg",
+  "Ava McDonald":     "https://avatars.slack-edge.com/2025-06-17/9056466564918_dcfdd032573dc6be9444_original.png",
+  "Sarah Hartnett":   "https://avatars.slack-edge.com/2024-09-09/7691294529286_884746e128573b0e9867_original.png",
+  "Blake Lennon":     "https://avatars.slack-edge.com/2026-05-28/11261115453648_2ac5697b8b9d9a99bd09_original.png",
+  "Karl Rozemeyer":   "https://avatars.slack-edge.com/2022-09-19/4102223280291_a2e7b8d2edb4c2301e9f_original.png",
+  "Natasha Alloway":  "https://avatars.slack-edge.com/2024-07-29/7516752133808_05e5173f34dad4cb6c48_original.jpg",
+  // Media team
+  "Mike Mahler":      "https://avatars.slack-edge.com/2026-02-09/10470091473861_3c049b7f17ddd50aade4_original.png",
+  "Nancy Andreatas":  "https://avatars.slack-edge.com/2023-01-06/4605728610338_edd4327a3d5ec296c371_original.png",
+  "Tiffany Baird":    "https://avatars.slack-edge.com/2025-05-19/8922175808292_006e481db8b06d9a4311_original.jpg",
+  "Tricia Barr":      "https://avatars.slack-edge.com/2021-03-30/1926048794961_ef74058c2fb5a623e93a_original.png",
+  "Amanda Zangrilli": "https://avatars.slack-edge.com/2023-04-18/5149160765296_426c70e41d466a524da2_original.jpg",
+  "Sunny Ip":         "https://avatars.slack-edge.com/2024-11-14/8053241066432_2cd992061972f5ea4b49_original.png",
+  "Thomas Scheuer":   "https://avatars.slack-edge.com/2022-12-07/4481168751075_f8c82ee63c3f14d80390_original.png",
+  "Houston Terrazas": "https://avatars.slack-edge.com/2024-09-26/7786880371621_6055289128b90d80f40a_original.png",
+  "Coco Ni":          "https://avatars.slack-edge.com/2025-11-11/9922831690080_050f46d59b238e29e6a0_original.png",
+  "Robert Brandofino":"https://avatars.slack-edge.com/2026-02-27/10579864814407_ac331a71e75737ed319c_original.png",
+  "Lisa Lam":         "https://avatars.slack-edge.com/2025-10-31/9819325192674_4edb9408e1aaecd3db9f_original.png",
+  "Shannon Higgins":  "https://avatars.slack-edge.com/2023-03-27/5016529670963_8b3edf582fcf7a882ef7_original.png",
+  // Creative team
+  "Dov Drelich":      "https://avatars.slack-edge.com/2026-02-13/10511636159572_5696ec482470fc2793e8_original.png",
+  "Shaul Wolf":       "https://avatars.slack-edge.com/2023-01-30/4719088499957_b6a8580176388b5544ae_original.jpg",
+  "John Piccolo":     "https://avatars.slack-edge.com/2024-01-25/6523676920550_56e2083da17dd5174718_original.jpg",
+  "Avi Marciano":     "https://avatars.slack-edge.com/2022-11-03/4305790033015_b556de4eea611693eb6c_original.png",
+  "Marco Vides":      "https://avatars.slack-edge.com/2025-02-25/8531422144160_e898736f282613116be7_original.png",
+  "Natalia Cade":     "https://avatars.slack-edge.com/2022-08-15/3941444055379_014d571829ca74e45437_original.jpg",
+  // Web team
+  "Luke Adams":       "https://avatars.slack-edge.com/2024-01-29/6543205981654_ffd6c5fb7675105e864f_original.jpg",
+  "Simcha Dymarskiy": "https://avatars.slack-edge.com/2024-02-08/6610650362322_02e00c488f16c5ee47b3_original.png",
+  "Ady Fox":          "https://avatars.slack-edge.com/2023-06-05/5363113841655_c931f234bf952e41c6d0_original.png",
+  "Matthew Freeman":  "https://avatars.slack-edge.com/2023-03-08/4912920644982_e142e1c278e86d47fdde_original.png",
+  // Comms team
+  "Alexander Storer": "https://avatars.slack-edge.com/2026-02-18/10529283887731_34a447567bac5cc6205f_original.jpg",
+  "Mercedes Cozzubbo":"https://avatars.slack-edge.com/2021-01-14/1650854856449_d662deb52c1b5355b2a7_original.png",
+};
+
+const ORG = {name:"John Morgan",title:"Owner – Attorney",children:[
+  {name:"Yehuda Apfelbaum",title:"Chief Growth Officer",children:[
+    {name:"Thomas Hafen",title:"Chief Marketing Officer",children:[
+      {name:"Andrew Pagonis",title:"VP of Marketing",children:[
+        {name:"Ava McDonald",title:"Marketing Operations Manager"},
+        {name:"Sarah Hartnett",title:"Marketing Director",children:[
+          {name:"Rachel Podschun",title:"Marketing Manager"},
+          {name:"Megan Mayhew",title:"Marketing Manager"},
+          {name:"Michelle Yoon",title:"Senior Media Manager"},
+          {name:"Anre Nguyen",title:"Senior Media Manager"},
+          {name:"Frank Blau",title:"Senior Marketing Manager",children:[
+            {name:"Derek Santos-Felix",title:"Senior Marketing Associate"}
+          ]}
+        ]}
+      ]},
+      {name:"Catherine Huang",title:"Sr. Director of Insights",children:[
+        {name:"Michael Angelov",title:"Senior Data Analyst"},
+        {name:"Brian Dashnaw",title:"Sr. Marketing Operations Mgr"},
+        {name:"Diana Gaspar Gudino",title:"Senior Marketing Associate"},
+        {name:"Peilin Lu",title:"Senior Data Analyst"}
+      ]},
+      {name:"Chanie Kaminker",title:"Head of Digital Brand",children:[
+        {name:"Blake Lennon",title:"Sr. Marketing Manager, Events",children:[
+          {name:"Victor Moncada",title:"Sr. Associate Events Marketing"},
+          {name:"Dj Davis",title:"Events Associate"},
+          {name:"Amy A. Gallagher",title:"Sr. Associate Events Marketing"}
+        ]},
+        {name:"Natasha Alloway",title:"Senior Brand Strategist Digital",children:[
+          {name:"Gabby Brooks",title:"Brand Strategist"}
+        ]},
+        {name:"Karl Rozemeyer",title:"Director B2B Content",children:[
+          {name:"Ryan Tucker",title:"Legal Education Program Designer"}
+        ]},
+        {name:"Cristen Perez",title:"Senior Event Manager"},
+        {name:"Zoe Barnstone",title:"Sr. Marketing Manager, B2B",children:[
+          {name:"Mory Men",title:"Graphic Designer"}
+        ]},
+        {name:"Chani Krinsky",title:"Senior Brand Strategist Digital",children:[
+          {name:"Marissa Lynch",title:"Brand Strategist"}
+        ]}
+      ]},
+      {name:"Ayesha Badhwar",title:"Director, Email & Automation",children:[
+        {name:"Sanika Karnik",title:"Email Marketing Manager"},
+        {name:"Prinshu Chauhan",title:"Marketing Cloud Specialist"}
+      ]}
+    ]},
+    {name:"Samuel Ko",title:"VP, Marketing Strategy & Media",children:[
+      {name:"Mike Mahler",title:"Director, Digital Media",children:[
+        {name:"Coco Ni",title:"Senior Associate, Digital Media"},
+        {name:"Robert Brandofino",title:"Senior Associate, Digital Media"}
+      ]},
+      {name:"Nancy Andreatas",title:"Senior Director, Radio"},
+      {name:"Tiffany Baird",title:"Sr. Director, Local Media",children:[
+        {name:"Jordi Silva",title:"Media Buyer"},
+        {name:"Megan Roche",title:"Media Assistant"},
+        {name:"Raquel Govea",title:"Senior Media Buyer"},
+        {name:"Angel Ramos",title:"Senior Media Buyer"},
+        {name:"Melissa Shannon",title:"Media Supervisor"},
+        {name:"Rachel Fallbacher",title:"Senior Media Buyer"},
+        {name:"Sydney Savoie",title:"Media Buyer"},
+        {name:"Lynn Dee McDonald",title:"Senior Media Buyer"},
+        {name:"Brenda Vyles",title:"Senior Media Buyer"},
+        {name:"Sharon Trew",title:"Senior Media Buyer"},
+        {name:"Madeline Vernon",title:"Media Assistant"},
+        {name:"Shannon Higgins",title:"Billing & Traffic Supervisor",children:[
+          {name:"Alexandria Thomas",title:"Billing Specialist"},
+          {name:"Carolina Grimaldo",title:"Billing Specialist"},
+          {name:"Eric Higgins",title:"Billing Specialist"},
+          {name:"Cassandra Simmons",title:"Billing Specialist"},
+          {name:"Mel Lawson",title:"Invoice Billing & Traffic Manager"}
+        ]}
+      ]},
+      {name:"Thomas Scheuer",title:"Director, National Media",children:[
+        {name:"Lauren Atherton",title:"Manager, National Media",children:[
+          {name:"Jake Fioretti",title:"Senior Media Buyer"}
+        ]}
+      ]},
+      {name:"Amanda Zangrilli",title:"Sr. Director, Marketing",children:[
+        {name:"Lisa Lam",title:"Senior Marketing Associate"}
+      ]},
+      {name:"Sunny Ip",title:"Director, Digital Marketing",children:[
+        {name:"Houston Terrazas",title:"Sr. Manager, Digital Marketing"},
+        {name:"Emily Dunton",title:"Senior Associate, Digital Media"}
+      ]},
+      {name:"Olivia Miller",title:"Manager, Injury Marketing"},
+      {name:"Tricia Barr",title:"Senior Media Director",children:[
+        {name:"Sarah Berry",title:"Media Buyer"},
+        {name:"Christine Kochis",title:"Sr. Out of Home Media Buyer"},
+        {name:"Caroline Letchworth",title:"Sr. Out of Home Media Buyer"},
+        {name:"April Desmarais",title:"Jr. Out of Home Media Buyer"},
+        {name:"Nikki Violino",title:"Senior Media Buyer"},
+        {name:"Aileen Huvane",title:"Sr. Out of Home Media Buyer"},
+        {name:"Veronica Youngman",title:"Sr. Out of Home Media Buyer"}
+      ]}
+    ]},
+    {name:"Carlos Wigle",title:"Creative Services Director",children:[
+      {name:"Jonathan Lazar",title:"Creative Director"},
+      {name:"Dov Drelich",title:"Sr. Director of Creative Content",children:[
+        {name:"Aidan Whitman Baker",title:"Contractor"},
+        {name:"Veronica Torres",title:"Podcast Coordinator"}
+      ]},
+      {name:"Menachem Weinstein",title:"Video Production"},
+      {name:"Matt Sausmer",title:"Producer"},
+      {name:"Mark Phillips",title:"Animation Motion Graphics Designer",children:[
+        {name:"Jamie Zhang",title:"Junior Animator"}
+      ]},
+      {name:"Shaul Wolf",title:"Sr. Director, Social & Creator Media",children:[
+        {name:"Andres Aparicio",title:"Senior Social Media Manager"},
+        {name:"Liz Alexander",title:"Contractor"},
+        {name:"Rachel Bergson",title:"Social Media Coordinator"},
+        {name:"Christina Spain",title:"Manager, Influencer Marketing"}
+      ]},
+      {name:"Marco Vides",title:"Associate Creative Director"},
+      {name:"John Piccolo",title:"Head of Post Production",children:[
+        {name:"Grzegorz Madej",title:"Senior Creative Director"},
+        {name:"Josh King",title:"Supervising Producer"},
+        {name:"Andrew Waffenschmidt",title:"Senior Editor"},
+        {name:"Sophia Ward",title:"Assistant Video Editor"}
+      ]},
+      {name:"Avi Marciano",title:"Head of Design",children:[
+        {name:"Kendall Plapp",title:"Senior Graphic Designer"},
+        {name:"Elias Kaufman",title:"Designer"},
+        {name:"Nate Reinhold",title:"Graphic Designer"}
+      ]},
+      {name:"Natalia Cade",title:"Associate Creative Director"}
+    ]},
+    {name:"John Sullivan",title:"Sr. Director, Web Marketing",children:[
+      {name:"Simcha Dymarskiy",title:"Web Marketing Manager"},
+      {name:"Ady Fox",title:"Director of Product Management, Web",children:[
+        {name:"Karol Mendez",title:"Marketing Manager"}
+      ]},
+      {name:"Michelle Ermolenko",title:"Web Specialist"},
+      {name:"Corey Brown",title:"SEO Lead"},
+      {name:"Matthew Freeman",title:"Director, Online Reputation",children:[
+        {name:"David Pena",title:"Review Integrity Specialist"}
+      ]},
+      {name:"Matthew Howard",title:"Sr. Manager, Conversion Rate Opt."},
+      {name:"Luke Adams",title:"Senior Director, Web Engineering",children:[
+        {name:"Timothy Hill",title:"Senior Manager, QA"},
+        {name:"Eric Bouska",title:"Lead Engineer"},
+        {name:"Oleh Tseiko",title:"Software Engineer"},
+        {name:"Ber Cohen",title:"Tech Lead",children:[
+          {name:"Anton Miazyn",title:"Software Engineer"},
+          {name:"Joaquin Casanova",title:"Developer"}
+        ]},
+        {name:"Nikolay Khomich",title:"Software Engineer"},
+        {name:"Roman Dyn",title:"Software Engineer"}
+      ]}
+    ]},
+    {name:"Leslie Patterson",title:"Sr. Director of Communications",children:[
+      {name:"Alexander Storer",title:"Communications Manager"},
+      {name:"Emily Walsh",title:"Senior Communications Manager"},
+      {name:"Mercedes Cozzubbo",title:"Senior Communications Manager"},
+      {name:"Amelia Reyes",title:"Communications Coordinator"}
+    ]},
+    {name:"Gavin Carr",title:"Head of Podcast & New Media (Contractor)"}
+  ]}
+]};
+
+const NODE_W=168, NODE_H=86, H_GAP=22, V_GAP=72;
+
+function initials(n){ return n.split(' ').slice(0,2).map(p=>p[0]||'').join('').toUpperCase(); }
+function countDesc(n){ if(!n.children||!n.children.length)return 0; return n.children.reduce((s,c)=>s+1+countDesc(c),0); }
+
+let allNodes=[], collapsed=new Set(), totalPeople=0;
+
+function layout(node,depth,pid){
+  node._depth=depth; node._id=allNodes.length; node._pid=pid??null;
+  allNodes.push(node); totalPeople++;
+  if(node.children) node.children.forEach(c=>layout(c,depth+1,node._id));
+}
+
+function sw(node){
+  if(!node.children||!node.children.length||collapsed.has(node._id)) return NODE_W;
+  const cw=node.children.map(c=>sw(c));
+  return Math.max(NODE_W, cw.reduce((a,b)=>a+b,0)+H_GAP*(node.children.length-1));
+}
+
+function pos(node,x,y){
+  node._x=x+(sw(node)-NODE_W)/2; node._y=y;
+  if(!node.children||!node.children.length||collapsed.has(node._id))return;
+  let cx=x;
+  node.children.forEach(c=>{ pos(c,cx,y+NODE_H+V_GAP); cx+=sw(c)+H_GAP; });
+}
+
+function computeLayout(){ pos(ORG,0,0); }
+
+const world=document.getElementById('world');
+const svgEl=document.getElementById('connector-svg');
+
+function getLevel(d){ return Math.min(d,5); }
+
+function renderAll(){
+  world.querySelectorAll('.node').forEach(n=>n.remove());
+  while(svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
+  renderNode(ORG); renderConns(ORG); updateSVG();
+}
+
+function renderNode(node){
+  const level=getLevel(node._depth);
+  const div=document.createElement('div');
+  div.className=`node node-level-${level}`;
+  div.style.left=node._x+'px'; div.style.top=node._y+'px';
+  div.dataset.id=node._id;
+  div.dataset.name=node.name.toLowerCase();
+  div.dataset.title=(node.title||'').toLowerCase();
+
+  const hasC=node.children&&node.children.length>0;
+  const isCol=collapsed.has(node._id);
+  const photo=PHOTOS[node.name];
+
+  const mediaHTML = photo
+    ? `<div class="node-photo-wrap"><img class="node-photo" src="${photo}" alt="${node.name}" onerror="this.parentElement.innerHTML='<div class=\\'node-initials\\'>${initials(node.name)}</div>'"></div>`
+    : `<div class="node-photo-wrap"><div class="node-initials">${initials(node.name)}</div></div>`;
+
+  div.innerHTML=`
+    ${mediaHTML}
+    <div class="node-name">${node.name}</div>
+    <div class="node-title">${node.title||''}</div>
+    ${hasC?`<div class="child-count">${node.children.length}</div>`:''}
+    ${hasC?`<div class="node-toggle" data-nid="${node._id}">${isCol?'+':'−'}</div>`:''}
+  `;
+
+  div.addEventListener('mouseenter',e=>showTip(node,e));
+  div.addEventListener('mouseleave',hideTip);
+  div.addEventListener('mousemove',moveTip);
+  world.appendChild(div);
+
+  const tog=div.querySelector('.node-toggle');
+  if(tog) tog.addEventListener('click',e=>{ e.stopPropagation(); toggleNode(node._id); });
+
+  if(node.children&&!collapsed.has(node._id)) node.children.forEach(c=>renderNode(c));
+}
+
+function renderConns(node){
+  if(!node.children||collapsed.has(node._id))return;
+  const px=node._x+NODE_W/2, py=node._y+NODE_H;
+  node.children.forEach(c=>{
+    const cx=c._x+NODE_W/2, cy=c._y, midY=py+V_GAP/2;
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d',`M${px},${py} C${px},${midY} ${cx},${midY} ${cx},${cy}`);
+    svgEl.appendChild(path);
+    renderConns(c);
+  });
+}
+
+function updateSVG(){
+  let mx=0,my=0;
+  allNodes.forEach(n=>{ if(n._x!==undefined){mx=Math.max(mx,n._x+NODE_W);my=Math.max(my,n._y+NODE_H);} });
+  svgEl.setAttribute('width',mx+120); svgEl.setAttribute('height',my+120);
+}
+
+function toggleNode(id){
+  // Find the node object
+  const node = allNodes.find(n=>n._id===id);
+  if(!node) return;
+
+  // 1. Record where the node currently sits on screen before any change
+  const preX = node._x * scale + tx;
+  const preY = node._y * scale + ty;
+
+  // 2. Toggle collapse state and recompute layout
+  collapsed.has(id) ? collapsed.delete(id) : collapsed.add(id);
+  computeLayout();
+  renderAll();
+
+  // 3. Node now has a new _x/_y from the reflow — calculate where it ended up on screen
+  const postX = node._x * scale + tx;
+  const postY = node._y * scale + ty;
+
+  // 4. Shift tx/ty by the delta so the node snaps back to where it was
+  tx += preX - postX;
+  ty += preY - postY;
+  applyT();
+}
+function expandAll(){ collapsed.clear(); computeLayout(); renderAll(); }
+function collapseToLevel(max){
+  collapsed.clear();
+  allNodes.forEach(n=>{ if(n._depth>=max&&n.children&&n.children.length) collapsed.add(n._id); });
+  computeLayout(); renderAll();
+}
+
+// Pan & zoom
+let tx=40,ty=80,scale=1,dragging=false,lx=0,ly=0;
+const canvas=document.getElementById('canvas');
+const zd=document.getElementById('zoom-display');
+
+function applyT(){ world.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`; zd.textContent=Math.round(scale*100)+'%'; }
+
+function zoomBy(delta,cx,cy){
+  const rect=canvas.getBoundingClientRect();
+  cx=cx??rect.width/2; cy=cy??rect.height/2;
+  const ns=Math.max(0.15,Math.min(3,scale+delta)), r=ns/scale;
+  tx=cx-r*(cx-tx); ty=cy-r*(cy-ty); scale=ns; applyT();
+}
+
+function resetView(){
+  const rect=canvas.getBoundingClientRect();
+  let mnX=Infinity,mnY=Infinity,mxX=-Infinity,mxY=-Infinity;
+  allNodes.forEach(n=>{ if(n._x!==undefined){mnX=Math.min(mnX,n._x);mnY=Math.min(mnY,n._y);mxX=Math.max(mxX,n._x+NODE_W);mxY=Math.max(mxY,n._y+NODE_H);} });
+  const pw=rect.width-80,ph=rect.height-80,sw2=(mxX-mnX)||1,sh=(mxY-mnY)||1;
+  scale=Math.min(2.5,Math.min(pw/sw2,ph/sh));
+  tx=40-mnX*scale; ty=40-mnY*scale; applyT();
+}
+
+canvas.addEventListener('mousedown',e=>{ if(e.target.classList.contains('node-toggle'))return; dragging=true; lx=e.clientX; ly=e.clientY; canvas.classList.add('dragging'); });
+window.addEventListener('mouseup',()=>{ dragging=false; canvas.classList.remove('dragging'); });
+window.addEventListener('mousemove',e=>{ if(!dragging)return; e.preventDefault(); tx+=e.clientX-lx; ty+=e.clientY-ly; lx=e.clientX; ly=e.clientY; applyT(); });
+canvas.addEventListener('wheel',e=>{ e.preventDefault(); const r=canvas.getBoundingClientRect(); zoomBy(e.deltaY<0?0.12:-0.12,e.clientX-r.left,e.clientY-r.top); },{passive:false});
+
+// Search
+function doSearch(q){
+  const query=q.toLowerCase().trim(), mc=document.getElementById('match-count');
+  if(!query){ world.querySelectorAll('.node').forEach(n=>{n.classList.remove('highlighted','dimmed');}); mc.style.display='none'; return; }
+  let hits=0;
+  world.querySelectorAll('.node').forEach(n=>{
+    if((n.dataset.name||'').includes(query)||(n.dataset.title||'').includes(query)){
+      n.classList.add('highlighted'); n.classList.remove('dimmed'); hits++;
+    } else { n.classList.add('dimmed'); n.classList.remove('highlighted'); }
+  });
+  mc.textContent=hits+'  found'; mc.style.display='inline';
+}
+
+// Tooltip
+const tooltip=document.getElementById('tooltip');
+let tipNode=null;
+function showTip(node,e){
+  tipNode=node;
+  const photo=PHOTOS[node.name];
+  const media=document.getElementById('tt-media');
+  media.innerHTML=photo
+    ? `<img class="tt-photo" src="${photo}" alt="${node.name}">`
+    : `<div class="tt-initials">${initials(node.name)}</div>`;
+  document.getElementById('tt-name').textContent=node.name;
+  document.getElementById('tt-title').textContent=node.title||'';
+  const d=countDesc(node);
+  document.getElementById('tt-reports').textContent=d>0?`${d} total in org`:'';
+  document.getElementById('tt-reports').style.display=d>0?'block':'none';
+  tooltip.classList.add('visible');
+  moveTip(e);
+}
+function hideTip(){ tooltip.classList.remove('visible'); tipNode=null; }
+function moveTip(e){
+  const tw=230, th=140;
+  let left=e.clientX+16, top=e.clientY-10;
+  if(left+tw>window.innerWidth) left=e.clientX-tw-8;
+  if(top+th>window.innerHeight) top=window.innerHeight-th-8;
+  tooltip.style.left=left+'px'; tooltip.style.top=top+'px';
+}
+
+// Init
+layout(ORG,0,null);
+document.getElementById('stat-total').textContent=totalPeople;
+collapseToLevel(2);
+setTimeout(resetView,50);
+</script>
+</body>
+</html>
